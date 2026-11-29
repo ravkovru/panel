@@ -115,7 +115,7 @@ def _read_clients(path: Path) -> list[dict[str, str]]:
         raise RuntimeError("TrustTunnel credential file has unsupported top-level settings")
     clients = parsed.get("client", [])
     if not isinstance(clients, list):
-        raise RuntimeError("TrustTunnel credential file has invalid client records")
+        raise TypeError("TrustTunnel credential file has invalid client records")
     result = []
     names: set[str] = set()
     for item in clients:
@@ -137,15 +137,21 @@ def _reload_endpoint() -> None:
     parsed = urlparse("https://" + subscription_address)
     if not parsed.hostname or parsed.path or parsed.username or parsed.password:
         raise RuntimeError("TRUSTTUNNEL_SUBSCRIPTION_ADDRESS must be a host or host:port")
+    if not settings.is_file() or not hosts.is_file():
+        raise RuntimeError("TrustTunnel endpoint configuration files are missing")
     # Locate the exact configured process without shell parsing or user-controlled args.
-    expected_binary = str(binary).encode()
     pids = []
     for entry in Path("/proc").iterdir():
         if not entry.name.isdigit():
             continue
         try:
-            command = (entry / "cmdline").read_bytes().split(b"\0", 1)[0]
-            if command and Path(os.fsdecode(command)).resolve() == binary:
+            command = [part for part in (entry / "cmdline").read_bytes().split(b"\0") if part]
+            if (
+                len(command) >= 3
+                and Path(os.fsdecode(command[0])).resolve() == binary
+                and Path(os.fsdecode(command[1])).resolve() == settings
+                and Path(os.fsdecode(command[2])).resolve() == hosts
+            ):
                 pids.append(int(entry.name))
         except (OSError, RuntimeError, ValueError):
             continue
@@ -161,7 +167,7 @@ def _export_deeplink(username: str) -> str:
     address = _required_env("TRUSTTUNNEL_SUBSCRIPTION_ADDRESS")
     result = subprocess.run(
         [binary, settings, hosts, "--client_config", username, "--address", address,
-         "--format", "deeplink", "--subscription-only"],
+         "--format", "deeplink"],
         check=False,
         capture_output=True,
         text=True,

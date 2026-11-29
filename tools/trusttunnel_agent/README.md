@@ -19,8 +19,13 @@ Configure the endpoint to read a dedicated TOML client-credentials file. Do not
 point `TRUSTTUNNEL_CREDENTIALS_FILE` at the main endpoint settings file: the
 agent deliberately understands a narrow file containing only `[[client]]`
 records. Set the endpoint's subscription host/address so the CLI can produce an
-HTTPS subscription link. Confirm the endpoint version supports `SIGHUP` reload
-and the CLI `--format deeplink --subscription-only` options.
+HTTPS subscription link only if that endpoint has a separate client for it.
+For the Plan B Hiddify integration, do not enable the endpoint `[subscription]`
+section: Hiddify needs the static endpoint fields from a regular `tt://`
+deep-link, and the unified-profile converter intentionally rejects
+subscription-only links rather than silently dropping their refresh behavior.
+Confirm the endpoint version supports `SIGHUP` credential reload and the CLI
+`--format deeplink` option.
 
 Run the service with these environment variables:
 
