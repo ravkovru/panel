@@ -47,6 +47,7 @@ from app.db import (
 from app.db.base import begin_immediate_if_sqlite
 from app.db.crud.admin import build_admin_details, get_admin
 from app.db.crud.user import get_user, get_user_by_id
+from app.core.hosts import host_manager
 from app.db.models import (
     DataLimitResetStrategy,
     Group,
@@ -1462,6 +1463,13 @@ async def _client_subscription_nodes(db: AsyncSession, user: User) -> list[dict[
     if not inbound_tags:
         return []
 
+    host_configs = await host_manager.get_hosts()
+    protocol_by_tag = {
+        host.inbound_tag: host.protocol.lower()
+        for host in host_configs.values()
+        if host.inbound_tag in inbound_tags and host.protocol
+    }
+
     inbounds_stmt = (
         select(ProxyInbound)
         .where(ProxyInbound.tag.in_(inbound_tags))
@@ -1478,8 +1486,13 @@ async def _client_subscription_nodes(db: AsyncSession, user: User) -> list[dict[
                         "name": host.remark.strip() or inbound.tag,
                         "server": server,
                         "port": host.port,
+                        **({"protocol": protocol_by_tag[inbound.tag]} if inbound.tag in protocol_by_tag else {}),
                     }
-    return list(nodes.values())
+    protocol_priority = {"hysteria2": 0, "hy2": 0, "vless": 1}
+    return sorted(
+        nodes.values(),
+        key=lambda node: protocol_priority.get(str(node.get("protocol", "")).lower(), 2),
+    )
 
 
 @router.get("/me")

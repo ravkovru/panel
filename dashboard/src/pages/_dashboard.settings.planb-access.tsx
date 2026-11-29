@@ -181,6 +181,12 @@ export default function PlanBAccessSettings() {
             <div className="text-sm font-medium">Исходящая почта для кодов</div>
             <div className="mt-1 text-xs text-muted-foreground">SMTP-настройки хранятся зашифрованными в базе. Пароль никогда не показывается после сохранения.</div>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" type="button" onClick={() => setSMTP(current => ({ ...current, host: 'mail.smtp2go.com', port: 587, starttls: true }))} disabled={busy}>
+              Заполнить шаблон SMTP2GO
+            </Button>
+            <span className="text-xs text-muted-foreground">Заполняются только сервер и TLS. Нужны ваши SMTP-логин/пароль и подтверждённый адрес отправителя.</span>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-xs text-muted-foreground">SMTP-сервер
               <input className="h-10 w-full rounded-md border bg-background px-3 text-sm text-foreground" value={smtp.host} onChange={event => setSMTP(current => ({ ...current, host: event.target.value }))} placeholder="smtp.example.com" autoComplete="off" />
@@ -209,6 +215,7 @@ export default function PlanBAccessSettings() {
             <Button variant="outline" onClick={testSMTP} disabled={busy || testingSMTP || !smtpStatus?.ready}>{testingSMTP ? 'Отправляем…' : 'Отправить тестовое письмо'}</Button>
             <span className="text-xs text-muted-foreground">{smtpStatus ? smtpStatus.ready ? smtpStatus.verified ? 'Тест принят SMTP-сервером. Проверьте, что письмо пришло.' : 'Настройки заполнены. Перед включением почты отправьте тест.' : 'Заполните сервер, отправителя и безопасное TLS-соединение. Провайдер должен разрешать отправку от указанного адреса.' : 'Проверяем настройки почты…'}</span>
           </div>
+          <p className="text-xs text-muted-foreground">Перед включением входа подтвердите домен отправителя у SMTP-провайдера, добавьте выданные SPF/DKIM записи и убедитесь, что тестовое письмо пришло. Шаблон не включает вход по почте.</p>
         </div>
         <div className="space-y-3">
           {value && (
