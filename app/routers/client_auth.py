@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.hosts import host_manager
 from app.db import (
     ClientAccount,
     ClientAppSetting,
@@ -47,7 +48,6 @@ from app.db import (
 from app.db.base import begin_immediate_if_sqlite
 from app.db.crud.admin import build_admin_details, get_admin
 from app.db.crud.user import get_user, get_user_by_id
-from app.core.hosts import host_manager
 from app.db.models import (
     DataLimitResetStrategy,
     Group,
@@ -61,7 +61,7 @@ from app.models.user import UserCreate
 from app.operation import OperatorType
 from app.operation.user import UserOperation
 from app.utils.logger import get_logger
-from config import client_auth_settings as settings, client_billing_settings, cors_settings
+from config import client_auth_settings as settings, cors_settings
 
 from .authentication import require_permission
 
@@ -1498,10 +1498,13 @@ async def _client_subscription_nodes(db: AsyncSession, user: User) -> list[dict[
 @router.get("/me")
 async def client_me(
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
     authorization: str | None = Header(default=None),
     planb_session: str | None = Cookie(default=None),
 ):
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
     if planb_session:
         await _require_web_origin(request.headers.get("origin"), db)
     account, _ = await _authenticated_account(db, authorization or (f"Bearer {planb_session}" if planb_session else None))
@@ -1583,6 +1586,7 @@ async def client_me(
         "used_traffic": 0,
         "data_limit": None,
         "subscription_url": None,
+        "hiddify_subscription_url": None,
         "trusttunnel_deeplink": None,
         "subscription_nodes": [],
         "bonus_subscription_available": bonus_available,
@@ -1597,32 +1601,65 @@ async def client_me(
     # Pre-billing access is explicitly tagged by migration and retained as legacy;
     # newly provisioned paid users require an active entitlement before disclosure.
     if visible_user is not None:
-        response = await user_operator.validate_user(visible_user)
+        user_response = await user_operator.validate_user(visible_user)
+        active_subscription_nodes = (
+            await _client_subscription_nodes(db, visible_user)
+            if user_response.status.value == "active"
+            else []
+        )
         result.update({
-            "username": response.username,
-            "status": response.status.value,
+            "username": user_response.username,
+            "status": user_response.status.value,
             "access_status": (
                 "free"
-                if free_user is not None and response.status.value == "active"
+                if free_user is not None and user_response.status.value == "active"
                 else "legacy"
-                if legacy_user is not None and response.status.value == "active"
-                else response.status.value
+                if legacy_user is not None and user_response.status.value == "active"
+                else user_response.status.value
             ),
             "expire": (entitlement.ends_at.isoformat() if entitlement and entitlement.ends_at
-                       else response.expire.isoformat() if response.expire else None),
-            "used_traffic": response.used_traffic,
-            "data_limit": response.data_limit,
+                       else user_response.expire.isoformat() if user_response.expire else None),
+            "used_traffic": user_response.used_traffic,
+            "data_limit": user_response.data_limit,
             "subscription_url": (
-                response.subscription_url
-                if response.status.value == "active"
+                user_response.subscription_url
+                if user_response.status.value == "active"
                 else None
             ),
-            "subscription_nodes": (
-                await _client_subscription_nodes(db, visible_user)
-                if response.status.value == "active"
-                else []
-            ),
+            "hiddify_subscription_url": None,
+            "subscription_nodes": active_subscription_nodes,
         })
+        if (
+            user_response.status.value == "active"
+            and user_response.subscription_url
+            and result["trusttunnel_deeplink"]
+            and active_subscription_nodes
+            and all(
+                str(node.get("protocol", "")).lower()
+                in {"hysteria2", "hy2", "vless", "vmess", "trojan", "shadowsocks", "wireguard"}
+                for node in active_subscription_nodes
+            )
+        ):
+            try:
+                from app.billing.hiddify import build_unified_hiddify_profile
+                from app.operation import OperatorType
+                from app.operation.subscription import SubscriptionOperation
+                from app.settings import subscription_settings
+
+                if (await subscription_settings()).manual_sub_request.sing_box:
+                    profile_user = await SubscriptionOperation.validated_user(visible_user)
+                    await build_unified_hiddify_profile(
+                        SubscriptionOperation(operator_type=OperatorType.API),
+                        profile_user,
+                        result["trusttunnel_deeplink"],
+                    )
+                else:
+                    raise ValueError("Sing-box subscriptions are disabled")
+            except Exception as error:
+                # Keep the existing protocol subscription and TrustTunnel link available.
+                logger.warning("Unified Hiddify profile unavailable (%s)", type(error).__name__)
+            else:
+                result["hiddify_subscription_url"] = user_response.subscription_url.rstrip("/") + "/hiddify"
     return result
 
 
