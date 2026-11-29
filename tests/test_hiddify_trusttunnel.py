@@ -33,7 +33,7 @@ def test_trusttunnel_deeplink_maps_to_hiddify_outbound():
             (3, b"front.example.com"),
             (5, b"user-1"),
             (6, b"secret-value"),
-            (9, b"\x02"),
+            (9, b"\x01"),
             (12, b"Plan B"),
             (16, b"\x00"),
         ]
@@ -53,13 +53,29 @@ def test_trusttunnel_deeplink_maps_to_hiddify_outbound():
             "server_name": "front.example.com",
             "utls": {"enabled": True, "fingerprint": "chrome"},
         },
-        "quic": True,
+        "quic": False,
         "health_check": True,
     }
 
 
 @pytest.mark.parametrize("tag,value", [(7, b"\x01"), (8, b"certificate"), (10, b"\x01"), (11, b"aa/bb"), (15, b"abc")])
 def test_unsupported_tls_features_fail_closed(tag: int, value: bytes):
+    link = _deeplink(
+        [
+            (1, b"vpn.example.com"),
+            (2, b"203.0.113.20:443"),
+            (5, b"user-1"),
+            (6, b"secret-value"),
+            (tag, value),
+        ]
+    )
+
+    with pytest.raises(UnsupportedTrustTunnelProfile):
+        trusttunnel_outbound(link)
+
+
+@pytest.mark.parametrize("tag,value", [(4, b"\x00"), (13, b"\x071.1.1.1"), (14, b"https://sub.example.com/token")])
+def test_unsupported_network_policy_features_fail_closed(tag: int, value: bytes):
     link = _deeplink(
         [
             (1, b"vpn.example.com"),
@@ -91,6 +107,68 @@ def test_unknown_fields_are_ignored_and_http2_is_default():
     assert outbound["server_port"] == 8443
     assert outbound["tls"]["server_name"] == "vpn.example.com"
     assert outbound["quic"] is False
+
+
+def test_boringssl_profile_does_not_fall_back_to_chrome_fingerprint():
+    link = _deeplink(
+        [
+            (1, b"vpn.example.com"),
+            (2, b"203.0.113.20:443"),
+            (5, b"user-1"),
+            (6, b"secret-value"),
+            (16, b"\x06"),
+        ]
+    )
+
+    outbound = trusttunnel_outbound(link)
+
+    assert outbound["tls"]["utls"] == {"enabled": False}
+
+
+@pytest.mark.parametrize("profile", [1, 4, 5])
+def test_unrepresentable_tls_profiles_fail_closed(profile: int):
+    link = _deeplink(
+        [
+            (1, b"vpn.example.com"),
+            (2, b"203.0.113.20:443"),
+            (5, b"user-1"),
+            (6, b"secret-value"),
+            (16, bytes([profile])),
+        ]
+    )
+
+    with pytest.raises(UnsupportedTrustTunnelProfile):
+        trusttunnel_outbound(link)
+
+
+def test_custom_tls_profile_with_http3_fails_closed():
+    link = _deeplink(
+        [
+            (1, b"vpn.example.com"),
+            (2, b"203.0.113.20:443"),
+            (5, b"user-1"),
+            (6, b"secret-value"),
+            (9, b"\x02"),
+            (16, b"\x00"),
+        ]
+    )
+
+    with pytest.raises(UnsupportedTrustTunnelProfile):
+        trusttunnel_outbound(link)
+
+
+def test_http3_without_custom_tls_profile_is_preserved():
+    link = _deeplink(
+        [
+            (1, b"vpn.example.com"),
+            (2, b"203.0.113.20:443"),
+            (5, b"user-1"),
+            (6, b"secret-value"),
+            (9, b"\x02"),
+        ]
+    )
+
+    assert trusttunnel_outbound(link)["quic"] is True
 
 
 def test_profile_guard_preserves_hysteria2_vless_and_other_supported_routes():

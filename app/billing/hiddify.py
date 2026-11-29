@@ -127,8 +127,18 @@ def trusttunnel_outbound(deeplink: str) -> dict:
         raise UnsupportedTrustTunnelProfile("TrustTunnel link version is newer than supported")
 
     # These features affect the actual TLS/client handshake and must not be silently dropped.
-    if any(fields.get(tag) for tag in (7, 8, 10, 11, 15)):
-        raise UnsupportedTrustTunnelProfile("TrustTunnel link uses TLS settings not safely mappable to Hiddify")
+    # A TrustTunnel subscription URL carries its own refresh semantics, while custom DNS and
+    # IPv6 policy also change how the client reaches the endpoint. Hiddify's outbound cannot
+    # represent those fields without changing behavior, so keep the ordinary imports available.
+    if any(fields.get(tag) for tag in (7, 8, 10, 11, 13, 14, 15)):
+        raise UnsupportedTrustTunnelProfile("TrustTunnel link uses settings not safely mappable to Hiddify")
+
+    has_ipv6 = fields.get(4)
+    if has_ipv6:
+        if len(has_ipv6[-1]) != 1 or has_ipv6[-1][0] not in (0, 1):
+            raise ValueError("Invalid TrustTunnel IPv6 setting")
+        if has_ipv6[-1][0] == 0:
+            raise UnsupportedTrustTunnelProfile("TrustTunnel IPv6 policy cannot be represented by Hiddify")
 
     hostname = _text(fields, 1, required=True)
     address = _text(fields, 2, required=True)
@@ -165,9 +175,14 @@ def trusttunnel_outbound(deeplink: str) -> dict:
     if tls_profile:
         if len(tls_profile[-1]) != 1 or tls_profile[-1][0] > 6:
             raise UnsupportedTrustTunnelProfile("Unknown TrustTunnel TLS profile")
-        fingerprint = ("chrome", "chrome_canary", "safari", "firefox", "okhttp", "openssl", None)[tls_profile[-1][0]]
+        fingerprint = {0: "chrome", 2: "safari", 3: "firefox", 6: None}.get(tls_profile[-1][0], "unsupported")
+        if fingerprint == "unsupported":
+            raise UnsupportedTrustTunnelProfile("TrustTunnel TLS profile is not supported by Hiddify")
+        if protocol[0] == 2 and fingerprint is not None:
+            raise UnsupportedTrustTunnelProfile("Custom TLS fingerprints cannot be preserved for TrustTunnel HTTP/3")
+        outbound["tls"]["utls"] = {"enabled": fingerprint is not None}
         if fingerprint:
-            outbound["tls"]["utls"] = {"enabled": True, "fingerprint": fingerprint}
+            outbound["tls"]["utls"]["fingerprint"] = fingerprint
     return outbound
 
 
