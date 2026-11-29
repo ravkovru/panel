@@ -9,3 +9,5 @@ The generator parses the TrustTunnel deep link using the published TrustTunnel b
 `/api/client/me` returns `hiddify_subscription_url` only when TrustTunnel is active and the current protocol inventory is within the known Hiddify sing-box set. Android and web clients prefer that URL for the Hiddify import action and otherwise keep using the ordinary subscription URL. The official TrustTunnel import link remains available as a fallback. Missing or unsupported unified profiles do not affect the user's existing subscription.
 
 Hiddify documents TrustTunnel as a sing-box JSON outbound, while the regular line-based share-link list does not define a `tt://` share-link scheme. Therefore the TrustTunnel deep link must not be appended to the ordinary subscription text.
+
+Production Docker builds must include the generated `dashboard/build/` artifact from the dashboard CI job. The Docker context intentionally excludes dashboard source and dependencies; without that artifact, runtime tries to invoke Bun and startup fails. Verify `dashboard/build/index.html` exists in the image before switching the production unit.
