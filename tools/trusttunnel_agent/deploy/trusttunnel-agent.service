@@ -1,0 +1,31 @@
+[Unit]
+Description=Private TrustTunnel access management API
+After=network-online.target trusttunnel-endpoint.service
+Wants=network-online.target
+Requires=trusttunnel-endpoint.service
+
+[Service]
+Type=simple
+User=trusttunnel
+Group=trusttunnel
+WorkingDirectory=/opt/trusttunnel-agent
+EnvironmentFile=/etc/trusttunnel-agent/agent.conf
+LoadCredentialEncrypted=TRUSTTUNNEL_AGENT_TOKEN:/etc/credstore.encrypted/trusttunnel-agent-token.cred
+ExecStart=/opt/trusttunnel-agent/venv/bin/uvicorn agent:app --host 0.0.0.0 --port 9444 --ssl-certfile /opt/trusttunnel/tls/fullchain.pem --ssl-keyfile /opt/trusttunnel/tls/privkey.pem --no-access-log --log-level warning
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=16384
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/opt/trusttunnel/managed
+
+[Install]
+WantedBy=multi-user.target

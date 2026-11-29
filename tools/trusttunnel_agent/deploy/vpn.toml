@@ -1,0 +1,19 @@
+listen_address = "0.0.0.0:9443"
+ipv6_available = false
+allow_private_network_connections = false
+tls_handshake_timeout_secs = 10
+client_listener_timeout_secs = 600
+connection_establishment_timeout_secs = 30
+tcp_connections_timeout_secs = 604800
+udp_connections_timeout_secs = 300
+credentials_file = "/opt/trusttunnel/managed/credentials.toml"
+
+[listen_protocols.http2]
+initial_connection_window_size = 8388608
+initial_stream_window_size = 131072
+max_concurrent_streams = 1000
+max_frame_size = 16384
+header_table_size = 65536
+
+[forward_protocol]
+direct = {}

@@ -1,0 +1,5 @@
+TRUSTTUNNEL_CREDENTIALS_FILE=/opt/trusttunnel/managed/credentials.toml
+TRUSTTUNNEL_ENDPOINT_BINARY=/opt/trusttunnel/trusttunnel_endpoint
+TRUSTTUNNEL_SETTINGS_FILE=/opt/trusttunnel/vpn.toml
+TRUSTTUNNEL_HOSTS_FILE=/opt/trusttunnel/hosts.toml
+TRUSTTUNNEL_SUBSCRIPTION_ADDRESS=v1115183.hosted-by-vdsina.com:9443

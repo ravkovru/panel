@@ -1,0 +1,6 @@
+[Unit]
+Description=Sync the renewed Hysteria ACME certificate to TrustTunnel
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/trusttunnel-sync-cert

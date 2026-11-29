@@ -1,0 +1,4 @@
+[[main_hosts]]
+hostname = "v1115183.hosted-by-vdsina.com"
+cert_chain_path = "/opt/trusttunnel/tls/fullchain.pem"
+private_key_path = "/opt/trusttunnel/tls/privkey.pem"
