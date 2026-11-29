@@ -33,7 +33,16 @@ def _required_env(name: str) -> str:
 
 
 def _agent_token() -> str:
-    token = _required_env("TRUSTTUNNEL_AGENT_TOKEN")
+    token = os.environ.get("TRUSTTUNNEL_AGENT_TOKEN", "").strip()
+    if not token:
+        credentials_dir = os.environ.get("CREDENTIALS_DIRECTORY", "").strip()
+        if credentials_dir:
+            try:
+                token = (Path(credentials_dir) / "TRUSTTUNNEL_AGENT_TOKEN").read_text().strip()
+            except OSError:
+                pass
+    if not token:
+        raise RuntimeError("TRUSTTUNNEL_AGENT_TOKEN is required")
     if len(token) < 32:
         raise RuntimeError("TRUSTTUNNEL_AGENT_TOKEN must have at least 32 characters")
     return token

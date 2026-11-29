@@ -25,3 +25,12 @@ def test_export_deeplink_requests_static_hiddify_compatible_link(monkeypatch):
     assert command[1:3] == ["/opt/trusttunnel/vpn.toml", "/opt/trusttunnel/hosts.toml"]
     assert command[-3:] == ["v1115183.hosted-by-vdsina.com:443", "--format", "deeplink"]
     assert "--subscription-only" not in command
+
+
+def test_agent_token_reads_systemd_credential(monkeypatch, tmp_path):
+    credential = tmp_path / "TRUSTTUNNEL_AGENT_TOKEN"
+    credential.write_text("a" * 64)
+    monkeypatch.delenv("TRUSTTUNNEL_AGENT_TOKEN", raising=False)
+    monkeypatch.setenv("CREDENTIALS_DIRECTORY", str(tmp_path))
+
+    assert agent._agent_token() == "a" * 64
