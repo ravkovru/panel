@@ -10,7 +10,7 @@
 - Backend feature flag: billing remains disabled until a payment provider and tariff are configured
 - Existing Hysteria2 and HAProxy listeners are left intact; TrustTunnel does not use or route through their ports
 
-This endpoint is an additional connection option. The service has been smoke-tested through the backend: a temporary credential was created, converted to the Hiddify TrustTunnel outbound format, and revoked. The public listener negotiates HTTP/2 and presents the configured certificate. A full end-user tunnel session still needs a client-side connection check before advertising the service as generally available. No VPN protocol can be guaranteed to remain reachable on every network.
+This endpoint is an additional connection option. The service was checked end to end from the backend host using the official TrustTunnel Client 1.3.0: the client connected, opened a SOCKS listener, and fetched `https://example.com` through the tunnel (HTTP 200). A temporary credential was created, converted to the Hiddify TrustTunnel outbound format, and revoked. The public listener negotiates HTTP/2 and presents the configured certificate. The same CLI did not complete its ping on a Mac on a separate network, so mobile-client behavior and connectivity on customer networks still need validation. No VPN protocol can be guaranteed to remain reachable on every network.
 
 ## Files and services
 
